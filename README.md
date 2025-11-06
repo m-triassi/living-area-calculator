@@ -1,22 +1,5 @@
-# Using this Template
 
-This template is primarily used for simply and easily creating React applications with LLMs. It comes pre configured with TailwindCSS and React 19.
-
-To use this template, simply follow these steps:
-
-1. Ask an LLM to generate a React + TailwindCSS application to your specifications
-2. Create a repo from this template
-3. run the included `init.sh` script to replace placeholder text
-4. Paste the results in `App.jsx`
-5. Create a Cloudflare project and API token,
-6. Set the Cloudflare credentials as Repo Secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
-7. Push and Commit the code
-
-You should then have a working and deployed react application on cloudflare pages.
-
----
-
-# :application_title
+# living-area-calculator
 
 <!-- Describe your package here -->
 
@@ -43,8 +26,8 @@ To get a local copy up and running, follow these simple steps.
 
 1.  **Clone the repository:**
     ```sh
-    git clone [https://github.com/your-username/:application_title.git](https://github.com/your-username/:application_title.git)
-    cd :application_title
+    git clone [https://github.com/your-username/living-area-calculator.git](https://github.com/your-username/living-area-calculator.git)
+    cd living-area-calculator
     ```
 
 2.  **Install dependencies:**

@@ -3,7 +3,7 @@ import React from "react";
 const App = () => {
     return (
         <div>
-            <h1>:application_title</h1>
+            <h1>living-area-calculator</h1>
         </div>
     );
 };
