@@ -1,11 +1,17 @@
 
-# living-area-calculator
+# Living Area Calculator
 
-<!-- Describe your package here -->
+A React and TailwindCSS application to calculate the total living area of a property by parsing a multi-line text input of room dimensions.
 
 ## Features
 
--   <!-- List Features -->
+- Parses multi-line text blocks to find room data.
+- Extracts both imperial (feet) and metric (meters) dimensions using regex.
+- Calculates area for each room in both square feet and square meters.
+- Displays a results table with all parsed rooms and their individual areas.
+- Calculates and displays the total living area.
+- Features a toggle to switch the results display between imperial and metric units.
+- Includes a "Copy as Markdown" button to export the parsed room table.
 
 ## Tech Stack
 
@@ -26,7 +32,7 @@ To get a local copy up and running, follow these simple steps.
 
 1.  **Clone the repository:**
     ```sh
-    git clone [https://github.com/your-username/living-area-calculator.git](https://github.com/your-username/living-area-calculator.git)
+    git clone git@github.com:m-triassi/living-area-calculator.git
     cd living-area-calculator
     ```
 
