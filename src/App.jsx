@@ -24,25 +24,24 @@ export default function App() {
      * Parses the input text, calculates areas, and updates state.
      */
     const calculateArea = useCallback(() => {
-        const parsedRooms = [];
+        let allParsedRooms = [];
         let currentTotalFt = 0;
         let currentTotalM = 0;
 
-        // This regex is designed to find all matching blocks in the entire text.
-        // g = global (find all matches)
-        // i = case-insensitive
-        // m = multi-line (so ^ matches start of each line)
-        //
-        // Breakdown:
-        // ^(\S+)                                 - L1: Capture Level (e.g., "GF") at start of a line
-        // \n(.*?)\n                              - L2: Capture Room Name (e.g., "Living room") on the next line
-        // (\d+\.?\d*)\s*X\s*(\d+\.?\d*)\s+ft.*?   - L3: Capture imp. dims (e.g., "15.3 X 13.2 ft")
-        // \n(\d+\.?\d*)\s*x\s*(\d+\.?\d*)\s+m     - L4: Capture metric dims (e.g., "4.65 X 4.01 m")
-        const roomRegex =
-            /^(\S+)\n(.*?)\n(\d+\.?\d*)\s*X\s*(\d+\.?\d*)\s+ft.*?\n(\d+\.?\d*)\s*x\s*(\d+\.?\d*)\s+m/gim;
+        // --- Format 1: Multi-line Block ---
+        // Matches:
+        // Level (line 1)
+        // Room Name (line 2)
+        // Imperial Dims (line 3)
+        // Metric Dims (line 4)
+        // We use [\r\n]+ to be safe about line endings
+        const multiLineRegex =
+            /^(\S+)\s*\n(.*?)\s*\n(\d+\.?\d*)\s*X\s*(\d+\.?\d*)\s+ft.*?\n(\d+\.?\d*)\s*x\s*(\d+\.?\d*)\s+m/gim;
 
         let match;
-        while ((match = roomRegex.exec(inputText)) !== null) {
+        // We use a specific loop for multiLineRegex to avoid "lastIndex" issues if we were to reuse regex objects improperly,
+        // though here they are recreated on every render.
+        while ((match = multiLineRegex.exec(inputText)) !== null) {
             try {
                 const level = match[1];
                 const name = match[2].trim();
@@ -51,12 +50,12 @@ export default function App() {
                 const dimM1 = parseFloat(match[5]);
                 const dimM2 = parseFloat(match[6]);
 
-                // Ensure we have all valid numbers
                 if (![dimFt1, dimFt2, dimM1, dimM2].some(isNaN)) {
                     const areaFt = dimFt1 * dimFt2;
                     const areaM = dimM1 * dimM2;
 
-                    parsedRooms.push({
+                    allParsedRooms.push({
+                        index: match.index, // Store index to sort later
                         level,
                         name,
                         dimFt1,
@@ -66,24 +65,81 @@ export default function App() {
                         dimM2,
                         areaM,
                     });
-
-                    currentTotalFt += areaFt;
-                    currentTotalM += areaM;
                 }
             } catch (e) {
-                console.error("Error parsing block:", match[0], e);
+                console.error("Error parsing multi-line block:", match[0], e);
             }
         }
 
+        // --- Format 2: Single-line ---
+        // Matches: Level RoomName Dim1 X Dim2 ft ...
+        // Example: GF Kitchen 13.8 X 11.9 ft Wood
+        // CRITICAL FIX: Use [ \t] instead of \s to prevent matching across newlines.
+        const singleLineRegex =
+            /^(\S+)[ \t]+(.+?)[ \t]+(\d+\.?\d*)[ \t]*X[ \t]*(\d+\.?\d*)[ \t]+ft/gim;
+
+        while ((match = singleLineRegex.exec(inputText)) !== null) {
+            try {
+                const level = match[1];
+                const name = match[2].trim();
+                const dimFt1 = parseFloat(match[3]);
+                const dimFt2 = parseFloat(match[4]);
+
+                // Calculate metric since it's missing in this format
+                // 1 ft = 0.3048 m
+                const dimM1 = dimFt1 * 0.3048;
+                const dimM2 = dimFt2 * 0.3048;
+
+                if (![dimFt1, dimFt2].some(isNaN)) {
+                    const areaFt = dimFt1 * dimFt2;
+                    const areaM = dimM1 * dimM2;
+
+                    // Check for overlap: If this match's index is "inside" a multi-line match we already found.
+                    // Although the regex fix ([ \t] vs \s) should prevent the regex itself from matching the multi-line block,
+                    // this is a secondary safety check.
+                    const isOverlapping = allParsedRooms.some(
+                        (existingRoom) =>
+                            match.index >= existingRoom.index &&
+                            match.index < existingRoom.index + 50, // Rough heuristic check or simply trust the regex
+                    );
+
+                    // With the regex fix, we shouldn't need the overlap check, but if we wanted to be 100% sure we could implement range checking.
+                    // For now, the regex fix is robust enough.
+
+                    allParsedRooms.push({
+                        index: match.index, // Store index to sort later
+                        level,
+                        name,
+                        dimFt1,
+                        dimFt2,
+                        areaFt,
+                        dimM1,
+                        dimM2,
+                        areaM,
+                    });
+                }
+            } catch (e) {
+                console.error("Error parsing single-line row:", match[0], e);
+            }
+        }
+
+        // Sort all rooms by their position in the text to maintain order
+        allParsedRooms.sort((a, b) => a.index - b.index);
+
+        // Calculate totals
+        allParsedRooms.forEach((room) => {
+            currentTotalFt += room.areaFt;
+            currentTotalM += room.areaM;
+        });
+
         // Update the state with the results
-        setRooms(parsedRooms);
+        setRooms(allParsedRooms);
         setTotalAreaFt(currentTotalFt);
         setTotalAreaM(currentTotalM);
-    }, [inputText]); // This function depends on inputText
+    }, [inputText]);
 
     /**
      * Generates a Markdown table and copies it to the clipboard.
-     * Uses document.execCommand('copy') for compatibility.
      */
     const copyAsMarkdown = useCallback(() => {
         if (rooms.length === 0) return;
@@ -105,8 +161,8 @@ export default function App() {
         // Create Markdown table rows
         const mdRows = rooms
             .map((room) => {
-                const dim1 = isImperial ? room.dimFt1 : room.dimM1;
-                const dim2 = isImperial ? room.dimFt2 : room.dimM2;
+                const dim1 = isImperial ? room.dimFt1 : room.dimM1.toFixed(2);
+                const dim2 = isImperial ? room.dimFt2 : room.dimM2.toFixed(2);
                 const area = isImperial
                     ? room.areaFt.toFixed(2)
                     : room.areaM.toFixed(2);
@@ -143,7 +199,7 @@ export default function App() {
         }
 
         document.body.removeChild(textArea);
-    }, [rooms, displayUnit]); // Depends on the room data and current unit selection
+    }, [rooms, displayUnit]);
 
     return (
         <div className="min-h-screen bg-slate-100 p-4 md:p-8 font-sans">
@@ -171,15 +227,18 @@ export default function App() {
                                 className="w-full h-96 md:h-[600px] p-4 border border-slate-300 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-xs"
                                 value={inputText}
                                 onChange={(e) => setInputText(e.target.value)}
-                                placeholder="Paste your room data here...
+                                placeholder={`Paste your room data here...
 
-Example:
+Format 1 (Multi-line):
 GF
 Living room
 15.3 X 13.2 ft irr
 4.65 X 4.01 m irr
 Wood
-..."
+
+Format 2 (Single-line):
+GF Kitchen 13.8 X 11.9 ft Wood
+GF Bedroom 10.11 X 9 ft Wood`}
                             />
                             <button
                                 onClick={calculateArea}
@@ -299,7 +358,7 @@ Wood
                                                         {displayUnit ===
                                                         "imperial"
                                                             ? `${room.dimFt1} × ${room.dimFt2}`
-                                                            : `${room.dimM1} × ${room.dimM2}`}
+                                                            : `${room.dimM1.toFixed(2)} × ${room.dimM2.toFixed(2)}`}
                                                     </td>
                                                     <td className="p-3 text-sm text-slate-900 font-medium text-right">
                                                         {displayUnit ===
